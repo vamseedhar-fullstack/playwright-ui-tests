@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Automation Practice Playground</title>
+  <style>
+    body { font-family: Inter, Arial; padding: 24px; background:#f6f8fb; color:#111; }
+    .card { background:#fff; border-radius:8px; padding:16px; box-shadow:0 6px 20px rgba(0,0,0,0.06); margin-bottom:16px }
+    .row { display:flex; gap:12px; align-items:center }
+    .hidden {display:none}
+    .droppable { border:2px dashed #ccc; padding:20px; text-align:center; min-height:80px }
+    .lazy-list { max-height:80px; overflow:auto; border:1px solid #eee; padding:8px }
+    .loading { color: #777; font-size:13px }
+    button.primary { background:#0b5fff; color:#fff; padding:8px 12px; border-radius:6px; border:none }
+    .danger { background:#ff3b30; color:white; border:none; padding:8px 12px; border-radius:6px }
+    .small { font-size:13px; color:#666 }
+  </style>
+</head>
+<body>
+
+  <h1>Automation Practice Playground</h1>
+
+  <!-- 1. Dynamic IDs and data-testid -->
+  <div class="card" id="form-card">
+    <h2>Registration (dynamic IDs)</h2>
+    <form id="signup-form">
+      <div class="row">
+        <input placeholder="First name" id="dyn-first-__{{RNDID}}" data-testid="input-first" />
+        <input placeholder="Last name" id="dyn-last-__{{RNDID}}" data-testid="input-last" />
+      </div>
+      <div style="margin-top:8px">
+        <input placeholder="Email" id="dyn-email-__{{RNDID}}" data-testid="input-email" />
+      </div>
+      <div style="margin-top:8px" class="row">
+        <input placeholder="Password" id="dyn-pass-__{{RNDID}}" data-testid="input-pass" type="password" />
+        <input placeholder="Confirm password" id="dyn-pass2-__{{RNDID}}" data-testid="input-pass2" type="password" />
+      </div>
+      <div style="margin-top:8px" class="row">
+        <input type="checkbox" id="dyn-terms-__{{RNDID}}" data-testid="chk-terms" />
+        <label for="dyn-terms-__{{RNDID}}">Agree to <a href="#" id="pp">Privacy Policy</a></label>
+      </div>
+      <div style="margin-top:12px" class="row">
+        <button class="primary" id="create-account" data-testid="btn-create">Create Account</button>
+        <button type="button" class="small" id="open-modal">Open Modal</button>
+      </div>
+      <p id="signup-msg" class="small hidden" data-testid="signup-msg"></p>
+    </form>
+  </div>
+
+  <!-- 2. Iframe with nested form -->
+  <div class="card">
+    <h2>Third-party iframe</h2>
+    <p class="small">Embedded iframe with a small form inside.</p>
+    <iframe id="inner-iframe" srcdoc='
+      <html><body style="font-family:Arial;padding:12px">
+        <h3>Iframe Form</h3>
+        <input placeholder="iframe name" id="iframe-name" data-testid="iframe-name" />
+        <button id="iframe-submit">Submit</button>
+        <p id="if-msg" style="color:green"></p>
+        <script>
+          document.getElementById("iframe-submit").addEventListener("click", () => {
+            const v = document.getElementById("iframe-name").value || "empty";
+            parent.postMessage({ type: "iframe-submitted", value: v }, "*");
+            document.getElementById("if-msg").innerText = "Submitted: "+v;
+          });
+        </script>
+      </body></html>' style="width:100%;height:160px;border:1px solid #ddd"></iframe>
+    <div id="iframe-result" class="small" data-testid="iframe-result"></div>
+  </div>
+
+  <!-- 3. Shadow DOM custom element -->
+  <div class="card">
+    <h2>Shadow DOM component</h2>
+    <p class="small">Custom element with a shadow root and an inner button</p>
+    <my-badge id="badge" data-testid="badge"></my-badge>
+  </div>
+
+  <!-- 4. Contenteditable and keyboard events -->
+  <div class="card">
+    <h2>Content-editable</h2>
+    <div contenteditable="true" id="rich" data-testid="rich" style="border:1px solid #ddd; padding:10px; min-height:60px">
+      Type here...
+    </div>
+    <div class="small">Press Enter to submit the content.</div>
+    <p id="rich-val" class="small"></p>
+  </div>
+
+  <!-- 5. Drag & drop and file upload -->
+  <div class="card">
+    <h2>Drag & Drop + File Upload</h2>
+    <div id="drop" class="droppable" data-testid="drop-area">Drop files here</div>
+    <input type="file" id="file-input" data-testid="file-input" style="margin-top:8px" />
+    <p id="file-name" class="small"></p>
+  </div>
+
+  <!-- 6. Lazy loading / infinite scroll list (with simulated network delay) -->
+  <div class="card">
+    <h2>Lazy list (infinite scroll)</h2>
+    <div class="lazy-list" id="lazy-list" data-testid="lazy-list"></div>
+    <p id="lazy-loading" class="loading hidden" data-testid="lazy-loading">Loading more...</p>
+  </div>
+
+  <!-- 7. Debounced search (with fake network) -->
+  <div class="card">
+    <h2>Debounced search</h2>
+    <input placeholder="Search (debounced)" id="search" data-testid="search" />
+    <p id="search-results" class="small" data-testid="search-results"></p>
+  </div>
+
+  <!-- 8. Modal dialog -->
+  <div id="modal" class="card hidden" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;z-index:1000" data-testid="modal">
+    <h3>Modal</h3>
+    <p class="small">This modal overlays the page. Close it to continue.</p>
+    <button id="modal-close" class="small danger" data-testid="modal-close">Close Modal</button>
+  </div>
+
+  <script>
+    // Helper to produce dynamic ids
+    const rnd = () => Math.random().toString(36).slice(2,9);
+    function replaceIds() {
+      document.querySelectorAll('[id]').forEach(el => {
+        if (el.id.includes('__{{RNDID}}')) {
+          el.id = el.id.replace('__{{RNDID}}', '__' + rnd());
+        }
+      });
+      // update signup form labels for example (keep data-testids stable)
+    }
+    replaceIds();
+
+    // Signup simulation (with simulated latency and validation)
+    document.getElementById('signup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('create-account');
+      btn.disabled = true;
+      btn.innerText = 'Creating...';
+      await new Promise(r => setTimeout(r, 900)); // network delay
+      const email = document.querySelector('[data-testid="input-email"]').value;
+      // fake validation
+      if (!email.includes('@')) {
+        document.querySelector('[data-testid="signup-msg"]').innerText = 'Invalid email';
+        document.querySelector('[data-testid="signup-msg"]').classList.remove('hidden');
+        btn.disabled = false;
+        btn.innerText = 'Create Account';
+        return;
+      }
+      // success - navigate to "next" simulated page by changing body
+      document.querySelector('[data-testid="signup-msg"]').innerText = 'Account created';
+      document.querySelector('[data-testid="signup-msg"]').classList.remove('hidden');
+      history.pushState({}, '', '/onboarding/step-1');
+      btn.innerText = 'Created';
+    });
+
+    // iframe postMessage handler
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'iframe-submitted') {
+        document.getElementById('iframe-result').innerText = 'Iframe says: ' + e.data.value;
+      }
+    });
+
+    // Shadow DOM custom element
+    class MyBadge extends HTMLElement {
+      constructor() {
+        super();
+        const shadow = this.attachShadow({mode:'open'});
+        const wrap = document.createElement('div');
+        wrap.innerHTML = '<button id="inner-btn">Shadow Click</button><span id="status"></span>';
+        shadow.appendChild(wrap);
+        this.shadow = shadow;
+      }
+      connectedCallback() {
+        const btn = this.shadow.querySelector('#inner-btn');
+        btn.addEventListener('click', () => {
+          this.shadow.querySelector('#status').textContent = ' clicked';
+          // expose value to host for testing via attribute
+          this.setAttribute('data-state', 'clicked');
+        });
+      }
+    }
+    customElements.define('my-badge', MyBadge);
+
+    // contenteditable submit
+    document.getElementById('rich').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('rich-val').innerText = document.getElementById('rich').innerText.trim();
+      }
+    });
+
+    // Drag & Drop + file input
+    const drop = document.getElementById('drop');
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.style.background='#f0f8ff'; });
+    drop.addEventListener('dragleave', (e) => { drop.style.background=''; });
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const f = e.dataTransfer.files[0];
+      document.getElementById('file-name').innerText = f ? f.name : 'no file';
+    });
+    document.getElementById('file-input').addEventListener('change', (e) => {
+      document.getElementById('file-name').innerText = e.target.files[0]?.name || '';
+    });
+
+    // Lazy loading list: load 5 items initially, add 5 more when scrolled near bottom
+    const lazy = document.getElementById('lazy-list');
+    let lazyIndex = 1;
+    function loadMoreLazy() {
+      document.getElementById('lazy-loading').classList.remove('hidden');
+      setTimeout(() => {
+        for (let i=0;i<5;i++) {
+          const el = document.createElement('div');
+          el.innerText = 'Item ' + (lazyIndex++);
+          el.dataset['item'] = lazyIndex;
+          lazy.appendChild(el);
+        }
+        document.getElementById('lazy-loading').classList.add('hidden');
+      }, 700);
+    }
+    loadMoreLazy();
+    lazy.addEventListener('scroll', () => {
+      if (lazy.scrollHeight - lazy.scrollTop - lazy.clientHeight < 50) {
+        loadMoreLazy();
+      }
+    });
+
+    // Debounced search (fake network)
+    let timer;
+    document.getElementById('search').addEventListener('input', (e) => {
+      clearTimeout(timer);
+      document.getElementById('search-results').innerText = 'Searching...';
+      timer = setTimeout(() => {
+        const q = e.target.value.trim();
+        document.getElementById('search-results').innerText = q ? 'Found: ' + q + ' result' : 'No query';
+      }, 600);
+    });
+
+    // Modal
+    document.getElementById('open-modal').addEventListener('click', () => {
+      document.getElementById('modal').classList.remove('hidden');
+    });
+    document.getElementById('modal-close').addEventListener('click', () => {
+      document.getElementById('modal').classList.add('hidden');
+    });
+
+    // simulate dynamic checkbox enabling (added after delay)
+    setTimeout(() => {
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.id = 'late-checkbox';
+      chk.dataset.testid = 'late-box';
+      const lbl = document.createElement('label');
+      lbl.htmlFor = chk.id;
+      lbl.innerText = 'Late checkbox';
+      document.getElementById('form-card').appendChild(document.createElement('br'));
+      document.getElementById('form-card').appendChild(chk);
+      document.getElementById('form-card').appendChild(lbl);
+    }, 1200);
+
+    // expose a function for tests to reset spy history (optional)
+    window.__testHelpers = {
+      reset: () => { history.pushState({}, '', '/'); document.getElementById('signup-msg').classList.add('hidden'); document.getElementById('signup-msg').innerText=''; }
+    }
+  </script>
+</body>
+</html>
